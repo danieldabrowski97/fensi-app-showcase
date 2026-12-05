@@ -1,20 +1,21 @@
 # Fensi App: full-stack SaaS case study
 
-**Fensi App** is a production SaaS web application for social media agencies, live at [fensiapp.pro](https://fensiapp.pro). I designed, built, tested and deployed it from scratch as a solo freelance developer for Fensi Media, with AI-assisted development (Claude Code).
+**Fensi App** is a production SaaS web application for social media agencies, live at [fensiapp.pro](https://fensiapp.pro). I designed, built, secured, tested and launched it on my own as a freelance developer for Fensi Media, with full technical responsibility and product decisions made together with the client.
 
 The application source code is private. This repository shows how it is built and tested: architecture, engineering decisions, selected code samples and a large part of the test suite.
 
 > The app's interface is in Polish, so user-facing texts and test selectors are in Polish. Code, test names and comments are in English.
 
-## At a glance
+## My role
 
 | | |
 |---|---|
-| Code | ~22,500 lines of TypeScript, 55 pages, pnpm + Turborepo monorepo |
-| Database | PostgreSQL: 54 tables, 137 Row Level Security policies, 75 migrations |
-| Tests | 470+ Vitest unit, security and database tests, 90+ Playwright E2E tests |
-| Delivery | 400+ commits since November 2026, acceptance (staging) and production environments, CI on GitHub Actions |
-| Users | a social media agency team and their clients, in production |
+| Ownership | Sole developer: requirements with the client, architecture, database design, security, testing, releases and support |
+| Product decisions | Features prioritised with the client based on user testing sessions with the agency team |
+| Architecture | Next.js (TypeScript) monorepo, PostgreSQL with Row Level Security as the main access control layer |
+| Security | Tenant isolation and roles enforced in the database, strict CSP, rate-limited authentication, XSS and injection tests |
+| Testing | 470+ Vitest unit, security and database tests, 90+ Playwright E2E tests |
+| Delivery | Acceptance (staging) and production environments, release gate on green CI in GitHub Actions, in production since November 2026 |
 
 ## The product
 
@@ -102,6 +103,7 @@ flowchart LR
 | Backend | Next.js server actions, Supabase: PostgreSQL, Auth, Storage, Realtime |
 | Testing | Playwright, Vitest, PGlite |
 | Infrastructure | Vercel, Supabase (production and acceptance projects), Resend, GitHub Actions |
+| Tooling | pnpm, Turborepo, ESLint, Claude Code |
 
 ## About this repository
 
