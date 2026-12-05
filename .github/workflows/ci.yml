@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch: # manual run from the Actions tab or: gh workflow run CI
+  schedule:
+    - cron: "0 5 * * 1" # every Monday: new vulnerabilities also appear in dependencies we did not change
+
+env:
+  TZ: Europe/Warsaw # same as production (instrumentation.ts), so date tests do not depend on the runner time zone
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6 # version from the packageManager field in package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Dependency audit (fails on high and critical in production dependencies)
+        run: pnpm audit --prod --audit-level high
+      - name: Dev dependency audit (report only)
+        run: pnpm audit || true
+      - name: Unit and database tests (Vitest)
+        run: pnpm test
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Lint
+        run: pnpm lint
+
+  e2e:
+    # E2E tests run against a throwaway local Supabase stack (Docker on the runner); no real database is used.
+    # Disabled on pushes and PRs for now to save minutes. Run manually: gh workflow run CI
+    # or Actions → CI → Run workflow. Enable permanently with the repository variable RUN_E2E = true.
+    if: github.event_name == 'workflow_dispatch' || vars.RUN_E2E == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CI: "true"
+      E2E_EMAIL: admin-e2e@example.test
+      SIGNUP_OPEN: "true" # sign-up form tests (sign-up is closed in production)
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 3.1.0
+      - name: Local Supabase stack (all migrations from scratch)
+        run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,postgres-meta
+      - name: App environment variables
+        run: |
+          supabase status -o json > /tmp/sb.json
+          echo "NEXT_PUBLIC_SUPABASE_URL=$(jq -r '.API_URL' /tmp/sb.json)" >> "$GITHUB_ENV"
+          echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$(jq -r '.PUBLISHABLE_KEY // .ANON_KEY' /tmp/sb.json)" >> "$GITHUB_ENV"
+          secret=$(jq -r '.SECRET_KEY // .SERVICE_ROLE_KEY' /tmp/sb.json); echo "::add-mask::$secret"
+          echo "SUPABASE_SECRET_KEY=$secret" >> "$GITHUB_ENV"
+          pass=$(openssl rand -hex 16); echo "::add-mask::$pass"
+          echo "E2E_PASSWORD=$pass" >> "$GITHUB_ENV"
+      - name: Test account and demo data
+        run: node e2e/seed-ci.ts
+      - name: Build app
+        run: pnpm --filter web build
+      - name: E2E tests (Playwright, Chrome)
+        run: pnpm e2e
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
